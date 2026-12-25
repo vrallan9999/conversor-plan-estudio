@@ -184,7 +184,7 @@
 
       const codigos = [...bloque.matchAll(/\(([^()]+)\)/g)].map((m) => m[1].trim());
       if (codigos.length > 0) {
-        return [...new Set(codigos)].join("; ");
+        return [...new Set(codigos)].join(", ");
       }
       return bloque.trim();
     }
