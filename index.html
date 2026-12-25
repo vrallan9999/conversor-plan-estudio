@@ -336,7 +336,7 @@
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Plan");
 
-        XLSX.writeFile(wb, "plan_de_estudio.xlsx");
+        XLSX.writeFile(wb, "plan_de_estudio_convertido.xlsx");
         statusDiv.textContent = `Listo: se exportaron ${datos.length} materias a plan_de_estudio.xlsx.`;
       } catch (err) {
         console.error(err);
