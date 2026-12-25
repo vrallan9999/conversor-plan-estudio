@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Conversor de Plan de Estudio (MHTML a Excel)</title>
-  <!-- Librería para generar archivos Excel (.xlsx) directo en el navegador -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     body {
@@ -80,15 +79,38 @@
     const convertBtn = document.getElementById("convertBtn");
     const statusDiv = document.getElementById("status");
 
-    // Códigos que suelen venir sin año/período pero son obligatorias (según corrección)
-    const OBLIGATORIAS_SIN_PERIODO = new Set(["SA02061"]);
+    const COLUMNAS_ORDEN = [
+      "Codigo",
+      "Materia",
+      "Estado",
+      "Correlativas",
+      "Tipo",
+      "Nivel",
+      "Año",
+      "Periodo"
+    ];
+
+    const ORDINALES_FEM = [
+      "", "Primera", "Segunda", "Tercera", "Cuarta", "Quinta",
+      "Sexta", "Séptima", "Octava", "Novena", "Décima",
+      "Undécima", "Duodécima", "Decimotercera", "Decimocuarta"
+    ];
+
+    const ORDINALES_MASC = [
+      "", "Primer", "Segundo", "Tercer", "Cuarto", "Quinto",
+      "Sexto", "Séptimo", "Octavo", "Noveno", "Décimo",
+      "Undécimo", "Duodécimo", "Decimotercero", "Decimocuarto"
+    ];
 
     fileInput.addEventListener("change", () => {
       convertBtn.disabled = !fileInput.files.length;
       statusDiv.textContent = "";
     });
 
-    // Decodifica quoted-printable en windows-1252 (formato típico de MHTML)
+    function limpiarTexto(texto) {
+      return (texto || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+    }
+
     function decodeQuotedPrintable(input) {
       const unfolded = input.replace(/=\r?\n/g, "");
       const bytes = [];
@@ -111,7 +133,6 @@
       }
     }
 
-    // Extrae la parte text/html del archivo MHTML
     function extractHtmlFromMhtml(rawText) {
       const htmlMarker = rawText.search(/Content-Type:\s*text\/html/i);
       if (htmlMarker === -1) return rawText;
@@ -134,19 +155,17 @@
       return body;
     }
 
-    // Separa "Nombre de la materia (CODIGO)" -> { actividad, codigo }
-    function parseActividadYCodigo(texto) {
-      const limpio = texto.replace(/\s+/g, " ").trim();
+    function parseMateriaYCodigo(texto) {
+      const limpio = limpiarTexto(texto);
       const match = limpio.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
       if (match) {
-        return { actividad: match[1].trim(), codigo: match[2].trim() };
+        return { materia: match[1].trim(), codigo: match[2].trim() };
       }
-      return { actividad: limpio, codigo: "" };
+      return { materia: limpio, codigo: "" };
     }
 
-    // Aprobado y Promocionado entre paréntesis en Nota -> "Promocionado"; resto -> "Pendiente"
     function parseEstadoDesdeNota(textoNota) {
-      const limpio = (textoNota || "").replace(/\s+/g, " ").trim();
+      const limpio = limpiarTexto(textoNota);
       if (!limpio) return "Pendiente";
 
       const matchParentesis = limpio.match(/\(([^)]+)\)/);
@@ -159,10 +178,9 @@
       return "Pendiente";
     }
 
-    // Extrae solo los códigos del bloque "Para aprobar"
     function parseCorrelativasAprobar(filaCorrelativas) {
       if (!filaCorrelativas) return "";
-      const texto = filaCorrelativas.textContent.replace(/\s+/g, " ").trim();
+      const texto = limpiarTexto(filaCorrelativas.textContent);
       if (!texto) return "";
 
       const matchAprobar = texto.match(/Para aprobar\s*:?\s*(.*)$/i);
@@ -176,17 +194,68 @@
       return bloque.trim();
     }
 
-    // Regla de tipo: sin año ni período => Optativa (salvo excepciones obligatorias)
-    function resolverTipo(codigo, anio, periodo) {
-      const sinAnio = !String(anio || "").trim();
-      const sinPeriodo = !String(periodo || "").trim();
-      if (sinAnio && sinPeriodo) {
-        return OBLIGATORIAS_SIN_PERIODO.has(codigo) ? "Obligatoria" : "Optativa";
-      }
-      return "Obligatoria";
+    function extraerModuloCorto(texto) {
+      const limpio = limpiarTexto(texto);
+      if (!limpio || limpio.length > 120) return "";
+      const match = limpio.match(
+        /^m[oó]dulo\s*:\s*([a-záéíóúüñ0-9º°\s-]+?)(?=\s+(?:m[oó]dulo\s*:|materia gen[eé]rica|actividad\b|cumplimiento\b|verificar\b|ocultar\b)|$)/i
+      );
+      if (!match) return "";
+      const valor = limpiarTexto(match[1]);
+      return /cuatrimestre|bimestre|trimestre|semestre|anual/i.test(valor) ? valor : "";
     }
 
-    // Recorre las tablas del plan y arma las filas limpias
+    function calcularCuatrimestreAcumulado(anioTexto, periodoColumna) {
+      const anioMatch = limpiarTexto(anioTexto).match(/\d+/);
+      if (!anioMatch) return "";
+      const anio = parseInt(anioMatch[0], 10);
+      if (!anio || anio < 1) return "";
+
+      const p = limpiarTexto(periodoColumna).toLowerCase();
+      if (p.includes("anual")) return "Anual";
+
+      let mitad = 0;
+      if (/\b1[°ºer]?\b|primer|uno/i.test(p)) mitad = 1;
+      else if (/\b2[°ºdo]?\b|segund|dos/i.test(p)) mitad = 2;
+
+      if (!mitad) return limpiarTexto(periodoColumna);
+
+      const n = (anio - 1) * 2 + mitad;
+      const ordinal = ORDINALES_MASC[n] || `${n}°`;
+      return `${ordinal} Cuatrimestre`;
+    }
+
+    function resolverPeriodo(tr, tabla, anio, periodoColumna) {
+      if (!limpiarTexto(anio) && !limpiarTexto(periodoColumna)) {
+        return "";
+      }
+
+      if (tabla) {
+        const caption = tabla.querySelector("caption");
+        const modCaption = extraerModuloCorto(caption?.textContent);
+        if (modCaption) return modCaption;
+
+        const filasTabla = Array.from(tabla.querySelectorAll("tr"));
+        const posTr = filasTabla.indexOf(tr);
+        for (let j = posTr - 1; j >= 0; j--) {
+          const filaPrevia = filasTabla[j];
+          const celdas = filaPrevia.querySelectorAll("td, th");
+          if (celdas.length === 1) {
+            const mod = extraerModuloCorto(filaPrevia.textContent);
+            if (mod) return mod;
+          }
+        }
+      }
+
+      return calcularCuatrimestreAcumulado(anio, periodoColumna);
+    }
+
+    function resolverTipo(anio, periodoColumna) {
+      const sinAnio = !limpiarTexto(anio);
+      const sinPeriodo = !limpiarTexto(periodoColumna);
+      return sinAnio && sinPeriodo ? "Optativa" : "Obligatoria";
+    }
+
     function parsePlan(html) {
       const parser = new DOMParser();
       const doc = parser.parseFromString(html, "text/html");
@@ -204,7 +273,7 @@
         const tabla = tr.closest("table");
         const encabezados = tabla
           ? Array.from(tabla.querySelectorAll("th")).map((th) =>
-              th.textContent.replace(/\s+/g, " ").trim().toLowerCase()
+              limpiarTexto(th.textContent).toLowerCase()
             )
           : [];
 
@@ -215,31 +284,33 @@
 
         if (idxActividad === -1 || !celdas[idxActividad]) continue;
 
-        const rawActividad = celdas[idxActividad].textContent.trim();
+        const rawActividad = limpiarTexto(celdas[idxActividad].textContent);
         if (!rawActividad || !rawActividad.includes("(")) continue;
 
-        const { actividad, codigo } = parseActividadYCodigo(rawActividad);
-        const anio = idxAnio !== -1 && celdas[idxAnio] ? celdas[idxAnio].textContent.trim() : "";
-        const periodo = idxPeriodo !== -1 && celdas[idxPeriodo] ? celdas[idxPeriodo].textContent.trim() : "";
-        const notaTexto = idxNota !== -1 && celdas[idxNota] ? celdas[idxNota].textContent.trim() : "";
+        const { materia, codigo } = parseMateriaYCodigo(rawActividad);
+        const anio = idxAnio !== -1 && celdas[idxAnio] ? limpiarTexto(celdas[idxAnio].textContent) : "";
+        const periodoColumna =
+          idxPeriodo !== -1 && celdas[idxPeriodo] ? limpiarTexto(celdas[idxPeriodo].textContent) : "";
+        const periodo = resolverPeriodo(tr, tabla, anio, periodoColumna);
+        const notaTexto = idxNota !== -1 && celdas[idxNota] ? limpiarTexto(celdas[idxNota].textContent) : "";
         const estado = parseEstadoDesdeNota(notaTexto);
-        const tipo = resolverTipo(codigo, anio, periodo);
+        const tipo = resolverTipo(anio, periodoColumna);
 
-        let correlativasAprobar = "";
+        let correlativas = "";
         const siguiente = filas[i + 1];
         if (siguiente && siguiente.classList.contains("correlatividades")) {
-          correlativasAprobar = parseCorrelativasAprobar(siguiente);
+          correlativas = parseCorrelativasAprobar(siguiente);
         }
 
         filasSalida.push({
-          codigo,
-          actividad,
-          anio,
-          periodo,
-          estado,
-          correlativas_aprobar: correlativasAprobar,
-          tipo,
-          nivel: ""
+          Codigo: codigo,
+          Materia: materia,
+          Estado: estado,
+          Correlativas: correlativas,
+          Tipo: tipo,
+          Nivel: "",
+          "Año": anio,
+          Periodo: periodo
         });
       }
 
@@ -261,7 +332,7 @@
           return;
         }
 
-        const ws = XLSX.utils.json_to_sheet(datos);
+        const ws = XLSX.utils.json_to_sheet(datos, { header: COLUMNAS_ORDEN });
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Plan");
 
