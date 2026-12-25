@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conversor de Plan de Estudio (MHTML a Excel)</title>
+  <!-- Librería para generar archivos Excel (.xlsx) directo en el navegador -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+      max-width: 720px;
+      margin: 40px auto;
+      padding: 0 20px;
+      line-height: 1.5;
+      color: #1f2937;
+      background: #f9fafb;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.4rem;
+    }
+    p.note {
+      font-size: 0.92rem;
+      color: #4b5563;
+      background: #f3f4f6;
+      padding: 10px 14px;
+      border-radius: 6px;
+    }
+    input[type="file"] {
+      display: block;
+      margin: 16px 0;
+      font-size: 0.95rem;
+    }
+    button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+    #status {
+      margin-top: 16px;
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Conversor de Plan de Estudio (MHTML → Excel)</h1>
+    <p class="note">
+      <strong>Privacidad:</strong> El archivo se procesa únicamente en tu navegador.
+      No se sube a ningún servidor y se descartan nombre, legajo y demás datos personales.
+    </p>
+
+    <label for="fileInput"><strong>1. Seleccioná tu archivo .mhtml:</strong></label>
+    <input type="file" id="fileInput" accept=".mhtml,.mht" />
+
+    <button id="convertBtn" disabled>2. Convertir y descargar Excel (.xlsx)</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const convertBtn = document.getElementById("convertBtn");
+    const statusDiv = document.getElementById("status");
+
+    // Códigos que suelen venir sin año/período pero son obligatorias (según corrección)
+    const OBLIGATORIAS_SIN_PERIODO = new Set(["SA02061"]);
+
+    fileInput.addEventListener("change", () => {
+      convertBtn.disabled = !fileInput.files.length;
+      statusDiv.textContent = "";
+    });
+
+    // Decodifica quoted-printable en windows-1252 (formato típico de MHTML)
+    function decodeQuotedPrintable(input) {
+      const unfolded = input.replace(/=\r?\n/g, "");
+      const bytes = [];
+      for (let i = 0; i < unfolded.length; i++) {
+        if (
+          unfolded[i] === "=" &&
+          i + 2 < unfolded.length &&
+          /^[0-9A-Fa-f]{2}$/.test(unfolded.slice(i + 1, i + 3))
+        ) {
+          bytes.push(parseInt(unfolded.slice(i + 1, i + 3), 16));
+          i += 2;
+        } else {
+          bytes.push(unfolded.charCodeAt(i) & 0xff);
+        }
+      }
+      try {
+        return new TextDecoder("windows-1252").decode(new Uint8Array(bytes));
+      } catch {
+        return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
+      }
+    }
+
+    // Extrae la parte text/html del archivo MHTML
+    function extractHtmlFromMhtml(rawText) {
+      const htmlMarker = rawText.search(/Content-Type:\s*text\/html/i);
+      if (htmlMarker === -1) return rawText;
+
+      const afterType = rawText.slice(htmlMarker);
+      const headerEndMatch = afterType.match(/\r?\n\r?\n/);
+      if (!headerEndMatch) return afterType;
+
+      const headers = afterType.slice(0, headerEndMatch.index);
+      let body = afterType.slice(headerEndMatch.index + headerEndMatch[0].length);
+
+      const nextBoundary = body.search(/\r?\n--[^\r\n]+/);
+      if (nextBoundary !== -1) {
+        body = body.slice(0, nextBoundary);
+      }
+
+      if (/quoted-printable/i.test(headers)) {
+        return decodeQuotedPrintable(body);
+      }
+      return body;
+    }
+
+    // Separa "Nombre de la materia (CODIGO)" -> { actividad, codigo }
+    function parseActividadYCodigo(texto) {
+      const limpio = texto.replace(/\s+/g, " ").trim();
+      const match = limpio.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+      if (match) {
+        return { actividad: match[1].trim(), codigo: match[2].trim() };
+      }
+      return { actividad: limpio, codigo: "" };
+    }
+
+    // Aprobado y Promocionado entre paréntesis en Nota -> "Promocionado"; resto -> "Pendiente"
+    function parseEstadoDesdeNota(textoNota) {
+      const limpio = (textoNota || "").replace(/\s+/g, " ").trim();
+      if (!limpio) return "Pendiente";
+
+      const matchParentesis = limpio.match(/\(([^)]+)\)/);
+      if (!matchParentesis) return "Pendiente";
+
+      const dentro = matchParentesis[1].toLowerCase();
+      if (dentro.includes("promocionado") || dentro.includes("aprobado")) {
+        return "Promocionado";
+      }
+      return "Pendiente";
+    }
+
+    // Extrae solo los códigos del bloque "Para aprobar"
+    function parseCorrelativasAprobar(filaCorrelativas) {
+      if (!filaCorrelativas) return "";
+      const texto = filaCorrelativas.textContent.replace(/\s+/g, " ").trim();
+      if (!texto) return "";
+
+      const matchAprobar = texto.match(/Para aprobar\s*:?\s*(.*)$/i);
+      const bloque = matchAprobar ? matchAprobar[1] : "";
+      if (!bloque) return "";
+
+      const codigos = [...bloque.matchAll(/\(([^()]+)\)/g)].map((m) => m[1].trim());
+      if (codigos.length > 0) {
+        return [...new Set(codigos)].join("; ");
+      }
+      return bloque.trim();
+    }
+
+    // Regla de tipo: sin año ni período => Optativa (salvo excepciones obligatorias)
+    function resolverTipo(codigo, anio, periodo) {
+      const sinAnio = !String(anio || "").trim();
+      const sinPeriodo = !String(periodo || "").trim();
+      if (sinAnio && sinPeriodo) {
+        return OBLIGATORIAS_SIN_PERIODO.has(codigo) ? "Obligatoria" : "Optativa";
+      }
+      return "Obligatoria";
+    }
+
+    // Recorre las tablas del plan y arma las filas limpias
+    function parsePlan(html) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, "text/html");
+      const filasSalida = [];
+
+      const filas = Array.from(doc.querySelectorAll("tr"));
+
+      for (let i = 0; i < filas.length; i++) {
+        const tr = filas[i];
+        if (tr.classList.contains("correlatividades")) continue;
+
+        const celdas = Array.from(tr.children).filter((el) => el.tagName === "TD");
+        if (celdas.length < 4) continue;
+
+        const tabla = tr.closest("table");
+        const encabezados = tabla
+          ? Array.from(tabla.querySelectorAll("th")).map((th) =>
+              th.textContent.replace(/\s+/g, " ").trim().toLowerCase()
+            )
+          : [];
+
+        const idxActividad = encabezados.findIndex((h) => h.includes("actividad"));
+        const idxAnio = encabezados.findIndex((h) => h.includes("año") || h.includes("anio"));
+        const idxPeriodo = encabezados.findIndex((h) => h.includes("período") || h.includes("periodo"));
+        const idxNota = encabezados.findIndex((h) => h.includes("nota"));
+
+        if (idxActividad === -1 || !celdas[idxActividad]) continue;
+
+        const rawActividad = celdas[idxActividad].textContent.trim();
+        if (!rawActividad || !rawActividad.includes("(")) continue;
+
+        const { actividad, codigo } = parseActividadYCodigo(rawActividad);
+        const anio = idxAnio !== -1 && celdas[idxAnio] ? celdas[idxAnio].textContent.trim() : "";
+        const periodo = idxPeriodo !== -1 && celdas[idxPeriodo] ? celdas[idxPeriodo].textContent.trim() : "";
+        const notaTexto = idxNota !== -1 && celdas[idxNota] ? celdas[idxNota].textContent.trim() : "";
+        const estado = parseEstadoDesdeNota(notaTexto);
+        const tipo = resolverTipo(codigo, anio, periodo);
+
+        let correlativasAprobar = "";
+        const siguiente = filas[i + 1];
+        if (siguiente && siguiente.classList.contains("correlatividades")) {
+          correlativasAprobar = parseCorrelativasAprobar(siguiente);
+        }
+
+        filasSalida.push({
+          codigo,
+          actividad,
+          anio,
+          periodo,
+          estado,
+          correlativas_aprobar: correlativasAprobar,
+          tipo,
+          nivel: ""
+        });
+      }
+
+      return filasSalida;
+    }
+
+    convertBtn.addEventListener("click", async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      statusDiv.textContent = "Procesando archivo...";
+      try {
+        const rawText = await file.text();
+        const html = extractHtmlFromMhtml(rawText);
+        const datos = parsePlan(html);
+
+        if (datos.length === 0) {
+          statusDiv.textContent = "No se encontraron materias. Verificá que el .mhtml sea el del plan de estudio.";
+          return;
+        }
+
+        const ws = XLSX.utils.json_to_sheet(datos);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Plan");
+
+        XLSX.writeFile(wb, "plan_de_estudio.xlsx");
+        statusDiv.textContent = `Listo: se exportaron ${datos.length} materias a plan_de_estudio.xlsx.`;
+      } catch (err) {
+        console.error(err);
+        statusDiv.textContent = "Ocurrió un error al leer el archivo.";
+      }
+    });
+  </script>
+</body>
+</html>
