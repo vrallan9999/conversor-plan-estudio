@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Conversor de Plan de Estudio (MHTML a Excel)</title>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- ExcelJS: genera .xlsx con sharedStrings y estructura OOXML más compatible -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
     body {
       font-family: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
@@ -88,12 +89,6 @@
       "Nivel",
       "Año",
       "Periodo"
-    ];
-
-    const ORDINALES_FEM = [
-      "", "Primera", "Segunda", "Tercera", "Cuarta", "Quinta",
-      "Sexta", "Séptima", "Octava", "Novena", "Décima",
-      "Undécima", "Duodécima", "Decimotercera", "Decimocuarta"
     ];
 
     const ORDINALES_MASC = [
@@ -317,32 +312,15 @@
       return filasSalida;
     }
 
-    convertBtn.addEventListener("click", async () => {
-      const file = fileInput.files[0];
-      if (!file) return;
+    async function descargarExcelCompatible(datos) {
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "openpyxl";
+      workbook.created = new Date();
+      workbook.modified = new Date();
 
-      statusDiv.textContent = "Procesando archivo...";
-      try {
-        const rawText = await file.text();
-        const html = extractHtmlFromMhtml(rawText);
-        const datos = parsePlan(html);
+      const sheet = workbook.addWorksheet("Plan");
 
-        if (datos.length === 0) {
-          statusDiv.textContent = "No se encontraron materias. Verificá que el .mhtml sea el del plan de estudio.";
-          return;
-        }
-
-        const ws = XLSX.utils.json_to_sheet(datos, { header: COLUMNAS_ORDEN });
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Plan");
-
-        XLSX.writeFile(wb, "plan_de_estudio_convertido.xlsx");
-        statusDiv.textContent = `Listo: se exportaron ${datos.length} materias a plan_de_estudio.xlsx.`;
-      } catch (err) {
-        console.error(err);
-        statusDiv.textContent = "Ocurrió un error al leer el archivo.";
-      }
-    });
-  </script>
-</body>
-</html>
+      sheet.columns = [
+        { header: "Codigo", key: "Codigo", width: 14 },
+        { header: "Materia", key: "Materia", width: 32 },
+        { header: "Estado", key: "
