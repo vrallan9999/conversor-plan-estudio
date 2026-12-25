@@ -323,4 +323,68 @@
       sheet.columns = [
         { header: "Codigo", key: "Codigo", width: 14 },
         { header: "Materia", key: "Materia", width: 32 },
-        { header: "Estado", key: "
+        { header: "Estado", key: "Estado", width: 16 },
+        { header: "Correlativas", key: "Correlativas", width: 28 },
+        { header: "Tipo", key: "Tipo", width: 14 },
+        { header: "Nivel", key: "Nivel", width: 14 },
+        { header: "Año", key: "Año", width: 8 },
+        { header: "Periodo", key: "Periodo", width: 20 }
+      ];
+
+      const headerRow = sheet.getRow(1);
+      headerRow.font = { name: "Arial", size: 10, bold: true };
+      headerRow.commit();
+
+      for (const fila of datos) {
+        sheet.addRow({
+          Codigo: fila.Codigo ?? "",
+          Materia: fila.Materia ?? "",
+          Estado: fila.Estado ?? "",
+          Correlativas: fila.Correlativas ?? "",
+          Tipo: fila.Tipo ?? "",
+          Nivel: fila.Nivel ?? "",
+          "Año": fila["Año"] ?? "",
+          Periodo: fila.Periodo ?? ""
+        });
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      });
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "plan_de_estudio_convertido.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    convertBtn.addEventListener("click", async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      statusDiv.textContent = "Procesando archivo...";
+      try {
+        const rawText = await file.text();
+        const html = extractHtmlFromMhtml(rawText);
+        const datos = parsePlan(html);
+
+        if (datos.length === 0) {
+          statusDiv.textContent = "No se encontraron materias. Verificá que el .mhtml sea el del plan de estudio.";
+          return;
+        }
+
+        await descargarExcelCompatible(datos);
+        statusDiv.textContent = `Listo: se exportaron ${datos.length} materias a plan_de_estudio_convertido.xlsx.`;
+      } catch (err) {
+        console.error(err);
+        statusDiv.textContent = "Ocurrió un error al leer el archivo.";
+      }
+    });
+  </script>
+</body>
+</html>
