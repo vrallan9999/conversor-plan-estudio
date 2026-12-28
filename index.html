@@ -3,93 +3,336 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Conversor de Plan de Estudio (MHTML a Excel)</title>
-  <!-- ExcelJS: genera .xlsx con sharedStrings y estructura OOXML más compatible -->
+  <title>Organizador de Plan de Estudios — App y Conversor</title>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
-    body {
-      font-family: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
-      max-width: 720px;
-      margin: 40px auto;
-      padding: 0 20px;
-      line-height: 1.5;
-      color: #1f2937;
-      background: #f9fafb;
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #18202c;
+      --muted: #526071;
+      --border: #dce3ec;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --secondary-bg: #eef2f7;
+      --ok-bg: #ecfdf3;
+      --ok-text: #166534;
     }
-    .card {
-      background: #ffffff;
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      padding: 24px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      margin-bottom: 12px;
     }
     h1 {
-      margin-top: 0;
-      font-size: 1.4rem;
+      margin: 0 0 10px;
+      font-size: 2rem;
     }
-    p.note {
+    header p {
+      margin: 0 0 22px;
+      color: #cbd5e1;
+      max-width: 68ch;
+    }
+    .downloads {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 18px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+    .btn-light {
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .btn-light:hover { background: #e2e8f0; }
+    .btn-outline {
+      background: transparent;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+    }
+    .btn-outline:hover { background: rgba(255, 255, 255, 0.1); }
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.86rem;
+      background: var(--secondary-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-sm:hover { background: #dfe6ef; }
+
+    main {
+      padding: 28px 20px 56px;
+      display: grid;
+      gap: 24px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+    }
+    .subtitle {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .feature {
+      background: var(--secondary-bg);
+      border-radius: 8px;
+      padding: 12px 14px;
       font-size: 0.92rem;
-      color: #4b5563;
-      background: #f3f4f6;
+    }
+    .note {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
       padding: 10px 14px;
-      border-radius: 6px;
+      font-size: 0.92rem;
+      margin-bottom: 16px;
     }
     input[type="file"] {
       display: block;
-      margin: 16px 0;
+      margin: 12px 0 16px;
       font-size: 0.95rem;
-    }
-    button {
-      background: #2563eb;
-      color: #ffffff;
-      border: none;
-      padding: 10px 18px;
-      border-radius: 6px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:disabled {
-      background: #9ca3af;
-      cursor: not-allowed;
     }
     #status {
-      margin-top: 16px;
+      margin-top: 14px;
+      font-weight: 600;
       font-size: 0.95rem;
-      font-weight: 500;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    input[type="search"] {
+      width: 100%;
+      max-width: 340px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 0 20px 36px;
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Conversor de Plan de Estudio (MHTML → Excel)</h1>
-    <p class="note">
-      <strong>Privacidad:</strong> El archivo se procesa únicamente en tu navegador.
-      No se sube a ningún servidor y se descartan nombre, legajo y demás datos personales.
-    </p>
+  <header>
+    <div class="container">
+      <div class="badge">Android · Windows 10 · Web</div>
+      <h1>Organizador de Plan de Estudios</h1>
+      <p>
+        App multiplataforma para organizar materias por cuatrimestre, controlar correlativas,
+        gestionar cupos y respaldar tu avance. Esta web incluye las descargas oficiales,
+        el conversor local de SIU Guaraní y planes limpios listos para importar.
+      </p>
+      <div class="downloads">
+        <a id="apkBtn" class="btn btn-light" href="#" download>Descargar .APK (Android)</a>
+        <a id="exeBtn" class="btn btn-outline" href="#" download>Descargar .EXE (Windows)</a>
+        <a class="btn btn-primary" href="#conversor">Ir al conversor .MHTML</a>
+      </div>
+    </div>
+  </header>
 
-    <label for="fileInput"><strong>1. Seleccioná tu archivo .mhtml:</strong></label>
-    <input type="file" id="fileInput" accept=".mhtml,.mht" />
+  <main class="container">
+    <section class="card">
+      <h2>¿Qué podés hacer con la aplicación?</h2>
+      <p class="subtitle">
+        Pensada para trabajar sin depender de planillas manuales ni exponer datos personales.
+      </p>
+      <div class="features">
+        <div class="feature"><strong>Correlativas y avance:</strong> visualizá estados y materias habilitadas.</div>
+        <div class="feature"><strong>Importación Excel:</strong> cargá archivos <code>.xlsx</code> con la plantilla de 8 columnas.</div>
+        <div class="feature"><strong>Planes limpios:</strong> partí de una carrera vacía sin progreso previo.</div>
+        <div class="feature"><strong>Respaldo local:</strong> exportá y restaurá copias de seguridad.</div>
+      </div>
+    </section>
 
-    <button id="convertBtn" disabled>2. Convertir y descargar Excel (.xlsx)</button>
-    <div id="status"></div>
-  </div>
+    <section id="conversor" class="card">
+      <h2>Conversor SIU Guaraní (.MHTML → .XLSX)</h2>
+      <p class="subtitle">
+        Genera un <code>.xlsx</code> compatible con la app (hoja <code>Plan</code>, <code>sharedStrings</code> y correlativas separadas por coma).
+      </p>
+      <div class="note">
+        <strong>Privacidad:</strong> Todo el procesamiento ocurre en tu navegador. No se sube ningún archivo a servidores externos.
+      </div>
+      <label for="fileInput"><strong>1. Seleccioná tu archivo .mhtml:</strong></label>
+      <input type="file" id="fileInput" accept=".mhtml,.mht" />
+      <button id="convertBtn" class="btn btn-primary" disabled>2. Convertir y descargar Excel (.xlsx)</button>
+      <div id="status"></div>
+    </section>
+
+    <section id="planes-limpios" class="card">
+      <h2>Planes de estudio limpios por carrera</h2>
+      <p class="subtitle">
+        Archivos <code>.xlsx</code> sin progreso cargado (todas las materias listas para empezar desde cero en la app).
+      </p>
+      <div class="toolbar">
+        <input id="searchPlanes" type="search" placeholder="Buscar por carrera, facultad o código..." />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Carrera</th>
+              <th>Nivel / Modalidad</th>
+              <th>Plan</th>
+              <th>Estado</th>
+              <th>Archivo</th>
+            </tr>
+          </thead>
+          <tbody id="planesBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Procesamiento 100% local en el navegador · Compatible con exportación nativa de la app.
+  </footer>
 
   <script>
+    // 1. Reemplazá estas URLs por los enlaces reales de tu GitHub Release (o carpeta del repo)
+    const URL_APK = "./descargas/app-release.apk";
+    const URL_EXE = "./descargas/organizador-plan-setup.exe";
+
+    // 2. Agregá o editá acá los planes limpios de tu universidad
+    const PLANES_LIMPIOS = [
+      {
+        carrera: "Licenciatura en Enfermería",
+        nivel: "Pregrado / Grado",
+        plan: "Vigente",
+        estado: "Limpio (sin progreso)",
+        archivo: "./planes-limpios/enfermeria_limpio.xlsx"
+      },
+      {
+        carrera: "Ejemplo — Tecnicatura / Carrera 2",
+        nivel: "Pregrado",
+        plan: "2025",
+        estado: "Limpio (sin progreso)",
+        archivo: "./planes-limpios/carrera_2_limpio.xlsx"
+      }
+    ];
+
+    document.getElementById("apkBtn").href = URL_APK;
+    document.getElementById("exeBtn").href = URL_EXE;
+
+    const planesBody = document.getElementById("planesBody");
+    const searchPlanes = document.getElementById("searchPlanes");
+
+    function renderPlanes(filtro = "") {
+      const q = filtro.trim().toLowerCase();
+      const filtrados = PLANES_LIMPIOS.filter((item) =>
+        `${item.carrera} ${item.nivel} ${item.plan}`.toLowerCase().includes(q)
+      );
+
+      if (!filtrados.length) {
+        planesBody.innerHTML = `<tr><td colspan="5">No hay planes que coincidan con la búsqueda.</td></tr>`;
+        return;
+      }
+
+      planesBody.innerHTML = filtrados
+        .map(
+          (item) => `
+          <tr>
+            <td><strong>${item.carrera}</strong></td>
+            <td>${item.nivel}</td>
+            <td>${item.plan}</td>
+            <td>${item.estado}</td>
+            <td><a class="btn btn-sm" href="${item.archivo}" download>Descargar .xlsx</a></td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+
+    searchPlanes.addEventListener("input", (e) => renderPlanes(e.target.value));
+    renderPlanes();
+
+    // --- Conversor .MHTML -> .XLSX (ExcelJS) ---
     const fileInput = document.getElementById("fileInput");
     const convertBtn = document.getElementById("convertBtn");
     const statusDiv = document.getElementById("status");
-
-    const COLUMNAS_ORDEN = [
-      "Codigo",
-      "Materia",
-      "Estado",
-      "Correlativas",
-      "Tipo",
-      "Nivel",
-      "Año",
-      "Periodo"
-    ];
 
     const ORDINALES_MASC = [
       "", "Primer", "Segundo", "Tercer", "Cuarto", "Quinto",
@@ -131,62 +374,42 @@
     function extractHtmlFromMhtml(rawText) {
       const htmlMarker = rawText.search(/Content-Type:\s*text\/html/i);
       if (htmlMarker === -1) return rawText;
-
       const afterType = rawText.slice(htmlMarker);
       const headerEndMatch = afterType.match(/\r?\n\r?\n/);
       if (!headerEndMatch) return afterType;
-
       const headers = afterType.slice(0, headerEndMatch.index);
       let body = afterType.slice(headerEndMatch.index + headerEndMatch[0].length);
-
       const nextBoundary = body.search(/\r?\n--[^\r\n]+/);
-      if (nextBoundary !== -1) {
-        body = body.slice(0, nextBoundary);
-      }
-
-      if (/quoted-printable/i.test(headers)) {
-        return decodeQuotedPrintable(body);
-      }
-      return body;
+      if (nextBoundary !== -1) body = body.slice(0, nextBoundary);
+      return /quoted-printable/i.test(headers) ? decodeQuotedPrintable(body) : body;
     }
 
     function parseMateriaYCodigo(texto) {
       const limpio = limpiarTexto(texto);
       const match = limpio.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
-      if (match) {
-        return { materia: match[1].trim(), codigo: match[2].trim() };
-      }
-      return { materia: limpio, codigo: "" };
+      return match
+        ? { materia: match[1].trim(), codigo: match[2].trim() }
+        : { materia: limpio, codigo: "" };
     }
 
     function parseEstadoDesdeNota(textoNota) {
       const limpio = limpiarTexto(textoNota);
-      if (!limpio) return "Pendiente";
-
       const matchParentesis = limpio.match(/\(([^)]+)\)/);
       if (!matchParentesis) return "Pendiente";
-
       const dentro = matchParentesis[1].toLowerCase();
-      if (dentro.includes("promocionado") || dentro.includes("aprobado")) {
-        return "Promocionado";
-      }
-      return "Pendiente";
+      return dentro.includes("promocionado") || dentro.includes("aprobado")
+        ? "Promocionado"
+        : "Pendiente";
     }
 
     function parseCorrelativasAprobar(filaCorrelativas) {
       if (!filaCorrelativas) return "";
       const texto = limpiarTexto(filaCorrelativas.textContent);
-      if (!texto) return "";
-
       const matchAprobar = texto.match(/Para aprobar\s*:?\s*(.*)$/i);
       const bloque = matchAprobar ? matchAprobar[1] : "";
       if (!bloque) return "";
-
       const codigos = [...bloque.matchAll(/\(([^()]+)\)/g)].map((m) => m[1].trim());
-      if (codigos.length > 0) {
-        return [...new Set(codigos)].join(", ");
-      }
-      return bloque.trim();
+      return codigos.length ? [...new Set(codigos)].join(", ") : bloque.trim();
     }
 
     function extraerModuloCorto(texto) {
@@ -205,78 +428,59 @@
       if (!anioMatch) return "";
       const anio = parseInt(anioMatch[0], 10);
       if (!anio || anio < 1) return "";
-
       const p = limpiarTexto(periodoColumna).toLowerCase();
       if (p.includes("anual")) return "Anual";
-
       let mitad = 0;
       if (/\b1[°ºer]?\b|primer|uno/i.test(p)) mitad = 1;
       else if (/\b2[°ºdo]?\b|segund|dos/i.test(p)) mitad = 2;
-
       if (!mitad) return limpiarTexto(periodoColumna);
-
       const n = (anio - 1) * 2 + mitad;
-      const ordinal = ORDINALES_MASC[n] || `${n}°`;
-      return `${ordinal} Cuatrimestre`;
+      return `${ORDINALES_MASC[n] || `${n}°`} Cuatrimestre`;
     }
 
     function resolverPeriodo(tr, tabla, anio, periodoColumna) {
-      if (!limpiarTexto(anio) && !limpiarTexto(periodoColumna)) {
-        return "";
-      }
-
+      if (!limpiarTexto(anio) && !limpiarTexto(periodoColumna)) return "";
       if (tabla) {
         const caption = tabla.querySelector("caption");
         const modCaption = extraerModuloCorto(caption?.textContent);
         if (modCaption) return modCaption;
-
         const filasTabla = Array.from(tabla.querySelectorAll("tr"));
         const posTr = filasTabla.indexOf(tr);
         for (let j = posTr - 1; j >= 0; j--) {
           const filaPrevia = filasTabla[j];
-          const celdas = filaPrevia.querySelectorAll("td, th");
-          if (celdas.length === 1) {
+          if (filaPrevia.querySelectorAll("td, th").length === 1) {
             const mod = extraerModuloCorto(filaPrevia.textContent);
             if (mod) return mod;
           }
         }
       }
-
       return calcularCuatrimestreAcumulado(anio, periodoColumna);
     }
 
     function resolverTipo(anio, periodoColumna) {
-      const sinAnio = !limpiarTexto(anio);
-      const sinPeriodo = !limpiarTexto(periodoColumna);
-      return sinAnio && sinPeriodo ? "Optativa" : "Obligatoria";
+      return !limpiarTexto(anio) && !limpiarTexto(periodoColumna) ? "Optativa" : "Obligatoria";
     }
 
     function parsePlan(html) {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, "text/html");
-      const filasSalida = [];
-
+      const doc = new DOMParser().parseFromString(html, "text/html");
       const filas = Array.from(doc.querySelectorAll("tr"));
+      const filasSalida = [];
 
       for (let i = 0; i < filas.length; i++) {
         const tr = filas[i];
         if (tr.classList.contains("correlatividades")) continue;
-
         const celdas = Array.from(tr.children).filter((el) => el.tagName === "TD");
         if (celdas.length < 4) continue;
 
         const tabla = tr.closest("table");
         const encabezados = tabla
-          ? Array.from(tabla.querySelectorAll("th")).map((th) =>
-              limpiarTexto(th.textContent).toLowerCase()
-            )
+          ? Array.from(tabla.querySelectorAll("th")).map((th) => limpiarTexto(th.textContent).toLowerCase())
           : [];
 
         const idxActividad = encabezados.findIndex((h) => h.includes("actividad"));
         const idxAnio = encabezados.findIndex((h) => h.includes("año") || h.includes("anio"));
         const idxPeriodo = encabezados.findIndex((h) => h.includes("período") || h.includes("periodo"));
         const idxNota = encabezados.findIndex((h) => h.includes("nota"));
-
         if (idxActividad === -1 || !celdas[idxActividad]) continue;
 
         const rawActividad = limpiarTexto(celdas[idxActividad].textContent);
@@ -284,8 +488,7 @@
 
         const { materia, codigo } = parseMateriaYCodigo(rawActividad);
         const anio = idxAnio !== -1 && celdas[idxAnio] ? limpiarTexto(celdas[idxAnio].textContent) : "";
-        const periodoColumna =
-          idxPeriodo !== -1 && celdas[idxPeriodo] ? limpiarTexto(celdas[idxPeriodo].textContent) : "";
+        const periodoColumna = idxPeriodo !== -1 && celdas[idxPeriodo] ? limpiarTexto(celdas[idxPeriodo].textContent) : "";
         const periodo = resolverPeriodo(tr, tabla, anio, periodoColumna);
         const notaTexto = idxNota !== -1 && celdas[idxNota] ? limpiarTexto(celdas[idxNota].textContent) : "";
         const estado = parseEstadoDesdeNota(notaTexto);
@@ -308,7 +511,6 @@
           Periodo: periodo
         });
       }
-
       return filasSalida;
     }
 
@@ -319,7 +521,6 @@
       workbook.modified = new Date();
 
       const sheet = workbook.addWorksheet("Plan");
-
       sheet.columns = [
         { header: "Codigo", key: "Codigo", width: 14 },
         { header: "Materia", key: "Materia", width: 32 },
@@ -352,7 +553,6 @@
       const blob = new Blob([buffer], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       });
-
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -366,18 +566,15 @@
     convertBtn.addEventListener("click", async () => {
       const file = fileInput.files[0];
       if (!file) return;
-
       statusDiv.textContent = "Procesando archivo...";
       try {
         const rawText = await file.text();
         const html = extractHtmlFromMhtml(rawText);
         const datos = parsePlan(html);
-
-        if (datos.length === 0) {
+        if (!datos.length) {
           statusDiv.textContent = "No se encontraron materias. Verificá que el .mhtml sea el del plan de estudio.";
           return;
         }
-
         await descargarExcelCompatible(datos);
         statusDiv.textContent = `Listo: se exportaron ${datos.length} materias a plan_de_estudio_convertido.xlsx.`;
       } catch (err) {
