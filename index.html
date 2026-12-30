@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Organizador de Plan de Estudios — App y Conversor</title>
+  <!-- ExcelJS para exportar .xlsx compatible con la app -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <!-- SheetJS para leer .xls (BIFF) y .xlsx oficiales de la universidad -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -146,7 +149,7 @@
       margin: 12px 0 16px;
       font-size: 0.95rem;
     }
-    #status {
+    .status {
       margin-top: 14px;
       font-weight: 600;
       font-size: 0.95rem;
@@ -199,17 +202,16 @@
 <body>
   <header>
     <div class="container">
-      <div class="badge">Android · Windows 10 · Web</div>
-      <h1>Organizador de Plan de Estudios</h1>
+      <div class="badge">Android · Windows 10</div>
+      <h1>Mi Plan de Estudio</h1>
       <p>
-        App multiplataforma para organizar materias por cuatrimestre, controlar correlativas,
-        gestionar cupos y respaldar tu avance. Esta web incluye las descargas oficiales,
-        el conversor local de SIU Guaraní y planes limpios listos para importar.
+        App multiplataforma para organizar materias por cuatrimestre, controlar correlativas
+        y respaldar tu avance. Esta web incluye las descargas oficiales,
+        conversores locales para SIU Guaraní y planes limpios listos para importar.
       </p>
       <div class="downloads">
         <a id="apkBtn" class="btn btn-light" href="#" download>Descargar .APK (Android)</a>
         <a id="exeBtn" class="btn btn-outline" href="#" download>Descargar .EXE (Windows)</a>
-        <a class="btn btn-primary" href="#conversor">Ir al conversor .MHTML</a>
       </div>
     </div>
   </header>
@@ -217,47 +219,48 @@
   <main class="container">
     <section class="card">
       <h2>¿Qué podés hacer con la aplicación?</h2>
-      <p class="subtitle">
-        Pensada para trabajar sin depender de planillas manuales ni exponer datos personales.
-      </p>
       <div class="features">
         <div class="feature"><strong>Correlativas y avance:</strong> visualizá estados y materias habilitadas.</div>
-        <div class="feature"><strong>Importación Excel:</strong> cargá archivos <code>.xlsx</code> con la plantilla de 8 columnas.</div>
-        <div class="feature"><strong>Planes limpios:</strong> partí de una carrera vacía sin progreso previo.</div>
-        <div class="feature"><strong>Respaldo local:</strong> exportá y restaurá copias de seguridad.</div>
+        <div class="feature"><strong>Importación:</strong> cargá archivos <code>.xlsx</code> hechos por vos u otros.</div>
+        <div class="feature"><strong>Planes limpios:</strong> partí de una carrera con materias sin progreso previo.</div>
+        <div class="feature"><strong>Exportación:</strong> guardá tu progreso a un archivo <code>.xlsx</code>.</div>
       </div>
     </section>
 
     <section id="conversor" class="card">
-      <h2>Conversor SIU Guaraní (.MHTML → .XLSX)</h2>
+      <h2>Conversor de la pagina SIU Guaraní (.MHTML → .XLSX)</h2>
       <p class="subtitle">
-        Genera un <code>.xlsx</code> compatible con la app (hoja <code>Plan</code>, <code>sharedStrings</code> y correlativas separadas por coma).
+        Genera un <code>.xlsx</code> compatible con la app a partir de la pagina SIU Guarani guardado como archivo unico de pagina web.
       </p>
-      <div class="note">
-        <strong>Privacidad:</strong> Todo el procesamiento ocurre en tu navegador. No se sube ningún archivo a servidores externos.
-      </div>
       <label for="fileInput"><strong>1. Seleccioná tu archivo .mhtml:</strong></label>
       <input type="file" id="fileInput" accept=".mhtml,.mht" />
       <button id="convertBtn" class="btn btn-primary" disabled>2. Convertir y descargar Excel (.xlsx)</button>
-      <div id="status"></div>
+      <div id="status" class="status"></div>
+    </section>
+
+    <section id="conversor-xls" class="card">
+      <h2>Conversor del Excel del Plan Oficial(.XLS → .XLSX)</h2>
+      <p class="subtitle">
+        Genera un <code>.xlsx</code> compatible con la app a partir del <code>.xls</code> ofrecido por el SIU Guarani.
+      </p>
+      <label for="xlsInput"><strong>1. Seleccioná tu archivo .xls del SIU Guarani:</strong></label>
+      <input type="file" id="xlsInput" accept=".xls,.xlsx" />
+      <button id="convertXlsBtn" class="btn btn-primary" disabled>2. Convertir Excel oficial (.xlsx)</button>
+      <div id="statusXls" class="status"></div>
     </section>
 
     <section id="planes-limpios" class="card">
       <h2>Planes de estudio limpios por carrera</h2>
-      <p class="subtitle">
-        Archivos <code>.xlsx</code> sin progreso cargado (todas las materias listas para empezar desde cero en la app).
-      </p>
       <div class="toolbar">
-        <input id="searchPlanes" type="search" placeholder="Buscar por carrera, facultad o código..." />
+        <input id="searchPlanes" type="search" placeholder="Buscar por carrera o facultad..." />
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
+              <th>Institución</th>
               <th>Carrera</th>
-              <th>Nivel / Modalidad</th>
               <th>Plan</th>
-              <th>Estado</th>
               <th>Archivo</th>
             </tr>
           </thead>
@@ -268,28 +271,24 @@
   </main>
 
   <footer>
-    Procesamiento 100% local en el navegador · Compatible con exportación nativa de la app.
+    Mi Plan de Estudio · Procesamiento 100% local en el navegador.
   </footer>
 
   <script>
-    // 1. Reemplazá estas URLs por los enlaces reales de tu GitHub Release (o carpeta del repo)
-    const URL_APK = "./descargas/app-release.apk";
-    const URL_EXE = "./descargas/organizador-plan-setup.exe";
+    const URL_APK = "https://github.com/vrallan9999/miplandeestudio/releases/download/v1.0.0/Mi-Plan-de-Estudio.v1.0.0.apk";
+    const URL_EXE = "https://github.com/vrallan9999/miplandeestudio/releases/download/v1.0.0/Mi-Plan-de-Estudio-portable.v1.0.0.exe";
 
-    // 2. Agregá o editá acá los planes limpios de tu universidad
     const PLANES_LIMPIOS = [
       {
-        carrera: "Licenciatura en Enfermería",
-        nivel: "Pregrado / Grado",
-        plan: "Vigente",
-        estado: "Limpio (sin progreso)",
-        archivo: "./planes-limpios/enfermeria_limpio.xlsx"
+        institucion: "UNDAV",
+        carrera: "Lic. Enfermería",
+        plan: "2022",
+        archivo: "./planes-limpios/plan_limpio_UNDAV_LicEnfermeria.xlsx"
       },
       {
-        carrera: "Ejemplo — Tecnicatura / Carrera 2",
-        nivel: "Pregrado",
+        institucion: "UNDAV",
+        carrera: "Lic. Informatica",
         plan: "2025",
-        estado: "Limpio (sin progreso)",
         archivo: "./planes-limpios/carrera_2_limpio.xlsx"
       }
     ];
@@ -303,11 +302,11 @@
     function renderPlanes(filtro = "") {
       const q = filtro.trim().toLowerCase();
       const filtrados = PLANES_LIMPIOS.filter((item) =>
-        `${item.carrera} ${item.nivel} ${item.plan}`.toLowerCase().includes(q)
+        `${item.institucion} ${item.carrera} ${item.plan}`.toLowerCase().includes(q)
       );
 
       if (!filtrados.length) {
-        planesBody.innerHTML = `<tr><td colspan="5">No hay planes que coincidan con la búsqueda.</td></tr>`;
+        planesBody.innerHTML = `<tr><td colspan="4">No hay planes que coincidan con la búsqueda.</td></tr>`;
         return;
       }
 
@@ -315,10 +314,9 @@
         .map(
           (item) => `
           <tr>
-            <td><strong>${item.carrera}</strong></td>
-            <td>${item.nivel}</td>
+            <td><strong>${item.institucion}</strong></td>
+            <td>${item.carrera}</td>
             <td>${item.plan}</td>
-            <td>${item.estado}</td>
             <td><a class="btn btn-sm" href="${item.archivo}" download>Descargar .xlsx</a></td>
           </tr>
         `
@@ -329,59 +327,14 @@
     searchPlanes.addEventListener("input", (e) => renderPlanes(e.target.value));
     renderPlanes();
 
-    // --- Conversor .MHTML -> .XLSX (ExcelJS) ---
-    const fileInput = document.getElementById("fileInput");
-    const convertBtn = document.getElementById("convertBtn");
-    const statusDiv = document.getElementById("status");
-
     const ORDINALES_MASC = [
       "", "Primer", "Segundo", "Tercer", "Cuarto", "Quinto",
       "Sexto", "Séptimo", "Octavo", "Noveno", "Décimo",
       "Undécimo", "Duodécimo", "Decimotercero", "Decimocuarto"
     ];
 
-    fileInput.addEventListener("change", () => {
-      convertBtn.disabled = !fileInput.files.length;
-      statusDiv.textContent = "";
-    });
-
     function limpiarTexto(texto) {
-      return (texto || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
-    }
-
-    function decodeQuotedPrintable(input) {
-      const unfolded = input.replace(/=\r?\n/g, "");
-      const bytes = [];
-      for (let i = 0; i < unfolded.length; i++) {
-        if (
-          unfolded[i] === "=" &&
-          i + 2 < unfolded.length &&
-          /^[0-9A-Fa-f]{2}$/.test(unfolded.slice(i + 1, i + 3))
-        ) {
-          bytes.push(parseInt(unfolded.slice(i + 1, i + 3), 16));
-          i += 2;
-        } else {
-          bytes.push(unfolded.charCodeAt(i) & 0xff);
-        }
-      }
-      try {
-        return new TextDecoder("windows-1252").decode(new Uint8Array(bytes));
-      } catch {
-        return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
-      }
-    }
-
-    function extractHtmlFromMhtml(rawText) {
-      const htmlMarker = rawText.search(/Content-Type:\s*text\/html/i);
-      if (htmlMarker === -1) return rawText;
-      const afterType = rawText.slice(htmlMarker);
-      const headerEndMatch = afterType.match(/\r?\n\r?\n/);
-      if (!headerEndMatch) return afterType;
-      const headers = afterType.slice(0, headerEndMatch.index);
-      let body = afterType.slice(headerEndMatch.index + headerEndMatch[0].length);
-      const nextBoundary = body.search(/\r?\n--[^\r\n]+/);
-      if (nextBoundary !== -1) body = body.slice(0, nextBoundary);
-      return /quoted-printable/i.test(headers) ? decodeQuotedPrintable(body) : body;
+      return (texto || "").toString().replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
     }
 
     function parseMateriaYCodigo(texto) {
@@ -395,32 +348,10 @@
     function parseEstadoDesdeNota(textoNota) {
       const limpio = limpiarTexto(textoNota);
       const matchParentesis = limpio.match(/\(([^)]+)\)/);
-      if (!matchParentesis) return "Pendiente";
-      const dentro = matchParentesis[1].toLowerCase();
-      return dentro.includes("promocionado") || dentro.includes("aprobado")
+      const base = matchParentesis ? matchParentesis[1].toLowerCase() : limpio.toLowerCase();
+      return base.includes("promocionado") || base.includes("aprobado")
         ? "Promocionado"
         : "Pendiente";
-    }
-
-    function parseCorrelativasAprobar(filaCorrelativas) {
-      if (!filaCorrelativas) return "";
-      const texto = limpiarTexto(filaCorrelativas.textContent);
-      const matchAprobar = texto.match(/Para aprobar\s*:?\s*(.*)$/i);
-      const bloque = matchAprobar ? matchAprobar[1] : "";
-      if (!bloque) return "";
-      const codigos = [...bloque.matchAll(/\(([^()]+)\)/g)].map((m) => m[1].trim());
-      return codigos.length ? [...new Set(codigos)].join(", ") : bloque.trim();
-    }
-
-    function extraerModuloCorto(texto) {
-      const limpio = limpiarTexto(texto);
-      if (!limpio || limpio.length > 120) return "";
-      const match = limpio.match(
-        /^m[oó]dulo\s*:\s*([a-záéíóúüñ0-9º°\s-]+?)(?=\s+(?:m[oó]dulo\s*:|materia gen[eé]rica|actividad\b|cumplimiento\b|verificar\b|ocultar\b)|$)/i
-      );
-      if (!match) return "";
-      const valor = limpiarTexto(match[1]);
-      return /cuatrimestre|bimestre|trimestre|semestre|anual/i.test(valor) ? valor : "";
     }
 
     function calcularCuatrimestreAcumulado(anioTexto, periodoColumna) {
@@ -438,83 +369,7 @@
       return `${ORDINALES_MASC[n] || `${n}°`} Cuatrimestre`;
     }
 
-    function resolverPeriodo(tr, tabla, anio, periodoColumna) {
-      if (!limpiarTexto(anio) && !limpiarTexto(periodoColumna)) return "";
-      if (tabla) {
-        const caption = tabla.querySelector("caption");
-        const modCaption = extraerModuloCorto(caption?.textContent);
-        if (modCaption) return modCaption;
-        const filasTabla = Array.from(tabla.querySelectorAll("tr"));
-        const posTr = filasTabla.indexOf(tr);
-        for (let j = posTr - 1; j >= 0; j--) {
-          const filaPrevia = filasTabla[j];
-          if (filaPrevia.querySelectorAll("td, th").length === 1) {
-            const mod = extraerModuloCorto(filaPrevia.textContent);
-            if (mod) return mod;
-          }
-        }
-      }
-      return calcularCuatrimestreAcumulado(anio, periodoColumna);
-    }
-
-    function resolverTipo(anio, periodoColumna) {
-      return !limpiarTexto(anio) && !limpiarTexto(periodoColumna) ? "Optativa" : "Obligatoria";
-    }
-
-    function parsePlan(html) {
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      const filas = Array.from(doc.querySelectorAll("tr"));
-      const filasSalida = [];
-
-      for (let i = 0; i < filas.length; i++) {
-        const tr = filas[i];
-        if (tr.classList.contains("correlatividades")) continue;
-        const celdas = Array.from(tr.children).filter((el) => el.tagName === "TD");
-        if (celdas.length < 4) continue;
-
-        const tabla = tr.closest("table");
-        const encabezados = tabla
-          ? Array.from(tabla.querySelectorAll("th")).map((th) => limpiarTexto(th.textContent).toLowerCase())
-          : [];
-
-        const idxActividad = encabezados.findIndex((h) => h.includes("actividad"));
-        const idxAnio = encabezados.findIndex((h) => h.includes("año") || h.includes("anio"));
-        const idxPeriodo = encabezados.findIndex((h) => h.includes("período") || h.includes("periodo"));
-        const idxNota = encabezados.findIndex((h) => h.includes("nota"));
-        if (idxActividad === -1 || !celdas[idxActividad]) continue;
-
-        const rawActividad = limpiarTexto(celdas[idxActividad].textContent);
-        if (!rawActividad || !rawActividad.includes("(")) continue;
-
-        const { materia, codigo } = parseMateriaYCodigo(rawActividad);
-        const anio = idxAnio !== -1 && celdas[idxAnio] ? limpiarTexto(celdas[idxAnio].textContent) : "";
-        const periodoColumna = idxPeriodo !== -1 && celdas[idxPeriodo] ? limpiarTexto(celdas[idxPeriodo].textContent) : "";
-        const periodo = resolverPeriodo(tr, tabla, anio, periodoColumna);
-        const notaTexto = idxNota !== -1 && celdas[idxNota] ? limpiarTexto(celdas[idxNota].textContent) : "";
-        const estado = parseEstadoDesdeNota(notaTexto);
-        const tipo = resolverTipo(anio, periodoColumna);
-
-        let correlativas = "";
-        const siguiente = filas[i + 1];
-        if (siguiente && siguiente.classList.contains("correlatividades")) {
-          correlativas = parseCorrelativasAprobar(siguiente);
-        }
-
-        filasSalida.push({
-          Codigo: codigo,
-          Materia: materia,
-          Estado: estado,
-          Correlativas: correlativas,
-          Tipo: tipo,
-          Nivel: "",
-          "Año": anio,
-          Periodo: periodo
-        });
-      }
-      return filasSalida;
-    }
-
-    async function descargarExcelCompatible(datos) {
+    async function descargarExcelCompatible(datos, nombreArchivo = "plan_de_estudio_convertido.xlsx") {
       const workbook = new ExcelJS.Workbook();
       workbook.creator = "openpyxl";
       workbook.created = new Date();
@@ -556,11 +411,149 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "plan_de_estudio_convertido.xlsx";
+      a.download = nombreArchivo;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // --- Conversor 1: .MHTML -> .XLSX ---
+    const fileInput = document.getElementById("fileInput");
+    const convertBtn = document.getElementById("convertBtn");
+    const statusDiv = document.getElementById("status");
+
+    fileInput.addEventListener("change", () => {
+      convertBtn.disabled = !fileInput.files.length;
+      statusDiv.textContent = "";
+    });
+
+    function decodeQuotedPrintable(input) {
+      const unfolded = input.replace(/=\r?\n/g, "");
+      const bytes = [];
+      for (let i = 0; i < unfolded.length; i++) {
+        if (
+          unfolded[i] === "=" &&
+          i + 2 < unfolded.length &&
+          /^[0-9A-Fa-f]{2}$/.test(unfolded.slice(i + 1, i + 3))
+        ) {
+          bytes.push(parseInt(unfolded.slice(i + 1, i + 3), 16));
+          i += 2;
+        } else {
+          bytes.push(unfolded.charCodeAt(i) & 0xff);
+        }
+      }
+      try {
+        return new TextDecoder("windows-1252").decode(new Uint8Array(bytes));
+      } catch {
+        return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
+      }
+    }
+
+    function extractHtmlFromMhtml(rawText) {
+      const htmlMarker = rawText.search(/Content-Type:\s*text\/html/i);
+      if (htmlMarker === -1) return rawText;
+      const afterType = rawText.slice(htmlMarker);
+      const headerEndMatch = afterType.match(/\r?\n\r?\n/);
+      if (!headerEndMatch) return afterType;
+      const headers = afterType.slice(0, headerEndMatch.index);
+      let body = afterType.slice(headerEndMatch.index + headerEndMatch[0].length);
+      const nextBoundary = body.search(/\r?\n--[^\r\n]+/);
+      if (nextBoundary !== -1) body = body.slice(0, nextBoundary);
+      return /quoted-printable/i.test(headers) ? decodeQuotedPrintable(body) : body;
+    }
+
+    function parseCorrelativasAprobar(filaCorrelativas) {
+      if (!filaCorrelativas) return "";
+      const texto = limpiarTexto(filaCorrelativas.textContent);
+      const matchAprobar = texto.match(/Para aprobar\s*:?\s*(.*)$/i);
+      const bloque = matchAprobar ? matchAprobar[1] : "";
+      if (!bloque) return "";
+      const codigos = [...bloque.matchAll(/\(([^()]+)\)/g)].map((m) => m[1].trim());
+      return codigos.length ? [...new Set(codigos)].join(", ") : bloque.trim();
+    }
+
+    function extraerModuloCorto(texto) {
+      const limpio = limpiarTexto(texto);
+      if (!limpio || limpio.length > 120) return "";
+      const match = limpio.match(
+        /^m[oó]dulo\s*:\s*([a-záéíóúüñ0-9º°\s-]+?)(?=\s+(?:m[oó]dulo\s*:|materia gen[eé]rica|actividad\b|cumplimiento\b|verificar\b|ocultar\b)|$)/i
+      );
+      if (!match) return "";
+      const valor = limpiarTexto(match[1]);
+      return /cuatrimestre|bimestre|trimestre|semestre|anual/i.test(valor) ? valor : "";
+    }
+
+    function resolverPeriodo(tr, tabla, anio, periodoColumna) {
+      if (!limpiarTexto(anio) && !limpiarTexto(periodoColumna)) return "";
+      if (tabla) {
+        const caption = tabla.querySelector("caption");
+        const modCaption = extraerModuloCorto(caption?.textContent);
+        if (modCaption) return modCaption;
+        const filasTabla = Array.from(tabla.querySelectorAll("tr"));
+        const posTr = filasTabla.indexOf(tr);
+        for (let j = posTr - 1; j >= 0; j--) {
+          const filaPrevia = filasTabla[j];
+          if (filaPrevia.querySelectorAll("td, th").length === 1) {
+            const mod = extraerModuloCorto(filaPrevia.textContent);
+            if (mod) return mod;
+          }
+        }
+      }
+      return calcularCuatrimestreAcumulado(anio, periodoColumna);
+    }
+
+    function parsePlanHtml(html) {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const filas = Array.from(doc.querySelectorAll("tr"));
+      const filasSalida = [];
+
+      for (let i = 0; i < filas.length; i++) {
+        const tr = filas[i];
+        if (tr.classList.contains("correlatividades")) continue;
+        const celdas = Array.from(tr.children).filter((el) => el.tagName === "TD");
+        if (celdas.length < 4) continue;
+
+        const tabla = tr.closest("table");
+        const encabezados = tabla
+          ? Array.from(tabla.querySelectorAll("th")).map((th) => limpiarTexto(th.textContent).toLowerCase())
+          : [];
+
+        const idxActividad = encabezados.findIndex((h) => h.includes("actividad"));
+        const idxAnio = encabezados.findIndex((h) => h.includes("año") || h.includes("anio"));
+        const idxPeriodo = encabezados.findIndex((h) => h.includes("período") || h.includes("periodo"));
+        const idxNota = encabezados.findIndex((h) => h.includes("nota"));
+        if (idxActividad === -1 || !celdas[idxActividad]) continue;
+
+        const rawActividad = limpiarTexto(celdas[idxActividad].textContent);
+        if (!rawActividad || !rawActividad.includes("(")) continue;
+
+        const { materia, codigo } = parseMateriaYCodigo(rawActividad);
+        const anio = idxAnio !== -1 && celdas[idxAnio] ? limpiarTexto(celdas[idxAnio].textContent) : "";
+        const periodoColumna = idxPeriodo !== -1 && celdas[idxPeriodo] ? limpiarTexto(celdas[idxPeriodo].textContent) : "";
+        const periodo = resolverPeriodo(tr, tabla, anio, periodoColumna);
+        const notaTexto = idxNota !== -1 && celdas[idxNota] ? limpiarTexto(celdas[idxNota].textContent) : "";
+        const estado = parseEstadoDesdeNota(notaTexto);
+        const tipo = !limpiarTexto(anio) && !limpiarTexto(periodoColumna) ? "Optativa" : "Obligatoria";
+
+        let correlativas = "";
+        const siguiente = filas[i + 1];
+        if (siguiente && siguiente.classList.contains("correlatividades")) {
+          correlativas = parseCorrelativasAprobar(siguiente);
+        }
+
+        filasSalida.push({
+          Codigo: codigo,
+          Materia: materia,
+          Estado: estado,
+          Correlativas: correlativas,
+          Tipo: tipo,
+          Nivel: "",
+          "Año": anio,
+          Periodo: periodo
+        });
+      }
+      return filasSalida;
     }
 
     convertBtn.addEventListener("click", async () => {
@@ -570,16 +563,118 @@
       try {
         const rawText = await file.text();
         const html = extractHtmlFromMhtml(rawText);
-        const datos = parsePlan(html);
+        const datos = parsePlanHtml(html);
         if (!datos.length) {
           statusDiv.textContent = "No se encontraron materias. Verificá que el .mhtml sea el del plan de estudio.";
           return;
         }
-        await descargarExcelCompatible(datos);
-        statusDiv.textContent = `Listo: se exportaron ${datos.length} materias a plan_de_estudio_convertido.xlsx.`;
+        await descargarExcelCompatible(datos, "plan_de_estudio_convertido.xlsx");
+        statusDiv.textContent = `Listo: se exportaron ${datos.length} materias.`;
       } catch (err) {
         console.error(err);
         statusDiv.textContent = "Ocurrió un error al leer el archivo.";
+      }
+    });
+
+    // --- Conversor 2: .XLS / .XLSX oficial -> .XLSX compatible ---
+    const xlsInput = document.getElementById("xlsInput");
+    const convertXlsBtn = document.getElementById("convertXlsBtn");
+    const statusXls = document.getElementById("statusXls");
+
+    xlsInput.addEventListener("change", () => {
+      convertXlsBtn.disabled = !xlsInput.files.length;
+      statusXls.textContent = "";
+    });
+
+    function esCodigoMarcador(cod) {
+      return /^[\s()*!+-]+$/.test(limpiarTexto(cod));
+    }
+
+    function esFilaNoMateria(texto) {
+      const t = limpiarTexto(texto);
+      if (!t) return true;
+      if (/^actividad$/i.test(t)) return true;
+      if (/^m[oó]dulo\s*:/i.test(t)) return true;
+      if (/^materia gen[eé]rica\s*:/i.test(t)) return true;
+      if (/^\([*!-]\)\s*:/.test(t)) return true;
+      return false;
+    }
+
+    function parsePlanSpreadsheet(arrayBuffer) {
+      const wb = XLSX.read(arrayBuffer, { type: "array" });
+      const firstSheet = wb.SheetNames[0];
+      const ws = wb.Sheets[firstSheet];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+      if (!rows.length) return [];
+
+      let headerIdx = rows.findIndex((r) =>
+        r.some((c) => /actividad|materia|c[oó]digo/i.test(limpiarTexto(c)))
+      );
+      if (headerIdx === -1) headerIdx = 0;
+
+      const headers = rows[headerIdx].map((h) => limpiarTexto(h).toLowerCase());
+      const findCol = (preds) => headers.findIndex((h) => preds.some((p) => h.includes(p)));
+
+      const idxCodigo = findCol(["código", "codigo"]);
+      const idxActividad = findCol(["actividad", "materia"]);
+      const idxAnio = findCol(["año", "anio"]);
+      const idxPeriodo = findCol(["período", "periodo"]);
+      const idxCorrel = findCol(["correlativ"]);
+
+      const salida = [];
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const rawAct = idxActividad !== -1 ? limpiarTexto(r[idxActividad]) : "";
+        const rawCod = idxCodigo !== -1 ? limpiarTexto(r[idxCodigo]) : "";
+
+        if (esFilaNoMateria(rawAct)) continue;
+        if (!rawAct && (!rawCod || esCodigoMarcador(rawCod))) continue;
+
+		let { materia, codigo } = parseMateriaYCodigo(rawAct);
+        if (!codigo && rawCod && !esCodigoMarcador(rawCod)) {
+          codigo = rawCod;
+        }
+        if (!codigo) continue;
+        materia = limpiarTexto(materia);
+
+        const anio = idxAnio !== -1 ? limpiarTexto(r[idxAnio]) : "";
+        const periodoCol = idxPeriodo !== -1 ? limpiarTexto(r[idxPeriodo]) : "";
+        const periodo = calcularCuatrimestreAcumulado(anio, periodoCol);
+        const correlativas = idxCorrel !== -1
+          ? [...new Set([...limpiarTexto(r[idxCorrel]).matchAll(/\(([^()]+)\)/g)].map((m) => m[1].trim()))].join(", ") || limpiarTexto(r[idxCorrel])
+          : "";
+
+        salida.push({
+          Codigo: codigo,
+          Materia: materia,
+          Estado: "",
+          Correlativas: correlativas,
+          Tipo: "",
+          Nivel: "",
+          "Año": anio,
+          Periodo: periodo
+        });
+      }
+      return salida;
+    }
+
+    convertXlsBtn.addEventListener("click", async () => {
+      const file = xlsInput.files[0];
+      if (!file) return;
+      statusXls.textContent = "Procesando planilla...";
+      try {
+        const buf = await file.arrayBuffer();
+        const datos = parsePlanSpreadsheet(buf);
+        if (!datos.length) {
+          statusXls.textContent = "No se encontraron materias válidas en el archivo.";
+          return;
+        }
+        await descargarExcelCompatible(datos, "plan_oficial_convertido_limpio.xlsx");
+        statusXls.textContent = `Listo: se exportaron ${datos.length} materias.`;
+      } catch (err) {
+        console.error(err);
+        statusXls.textContent = "No se pudo leer el archivo (si es un .xls viejo dañado como plan_estudios.xls, abrílo y guardalo como .xlsx en Excel/LibreOffice).";
       }
     });
   </script>
